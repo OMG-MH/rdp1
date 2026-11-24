@@ -12,13 +12,15 @@ on:
 jobs:
   windows-desktop:
     runs-on: windows-latest
-    timeout-minutes: 360  # الحد الأقصى المسموح به هو 6 ساعات
+    timeout-minutes: 360
 
     steps:
       - name: ✅ التحقق من وجود الأسرار المطلوبة
         shell: powershell
+        env:
+          CRD_CMD: ${{ secrets.CRD_COMMAND }}
         run: |
-          if (-not "${{ secrets.CRD_COMMAND }}") {
+          if (-not $env:CRD_CMD) {
             Write-Error "السر CRD_COMMAND غير موجود! يرجى إضافته في إعدادات المستودع."
             exit 1
           }
@@ -26,23 +28,25 @@ jobs:
 
       - name: 🖥️ تثبيت Chrome Remote Desktop وبدء الخدمة
         shell: powershell
+        env:
+          CRD_CMD: ${{ secrets.CRD_COMMAND }}
+          CRD_PIN_VAL: ${{ secrets.CRD_PIN }}
         run: |
-          # تنفيذ أمر Google الذي يتضمن تثبيت المضيف وربطه بحسابك
-          # (الأمر الموجود في السر يتضمن بالفعل تنزيل وتثبيت حزمة CRD)
-          $command = "${{ secrets.CRD_COMMAND }}"
-          Invoke-Expression $command
+          # تنفيذ أمر جوجل (الموجود في السر) لتثبيت وربط الجهاز
+          Invoke-Expression $env:CRD_CMD
 
           # انتظار قصير لتهيئة الخدمة
           Start-Sleep -Seconds 15
 
-          # تعيين رقم PIN الذي اخترته (يجب أن يكون 6 أرقام على الأقل)
-          $pin = "${{ secrets.CRD_PIN }}"
-          & "$env:ProgramFiles\Google\Chrome Remote Desktop\CurrentVersion\remoting_host.exe" --pin=$pin
+          # تعيين رقم PIN الذي اخترته
+          & "$env:ProgramFiles\Google\Chrome Remote Desktop\CurrentVersion\remoting_host.exe" --pin=$env:CRD_PIN_VAL
 
           Write-Host "✅ تم تثبيت Chrome Remote Desktop وتعيين رقم PIN."
 
       - name: 🔗 عرض رابط الاتصال وتعليمات الدخول
         shell: powershell
+        env:
+          CRD_PIN_VAL: ${{ secrets.CRD_PIN }}
         run: |
           Write-Host "═══════════════════════════════════════════════════════════════"
           Write-Host "🪟  WINDOWS VIA CHROME REMOTE DESKTOP - جاهز للاستخدام ✅"
@@ -53,7 +57,7 @@ jobs:
           Write-Host "   https://remotedesktop.google.com/access"
           Write-Host ""
           Write-Host "2. سيظهر جهازك الجديد في القائمة (قد يستغرق ظهوره دقيقة)."
-          Write-Host "3. اضغط عليه وأدخل رقم الـ PIN الذي اخترته: ${{ secrets.CRD_PIN }}"
+          Write-Host "3. اضغط عليه وأدخل رقم الـ PIN الذي اخترته: $env:CRD_PIN_VAL"
           Write-Host ""
           Write-Host "⏳ ملاحظة: الجلسة ستبقى نشطة لمدة 6 ساعات كحد أقصى."
           Write-Host "═══════════════════════════════════════════════════════════════"
@@ -61,8 +65,6 @@ jobs:
       - name: ⏳ إبقاء الجلسة نشطة (Heartbeat)
         shell: powershell
         run: |
-          # هذه الخطوة تمنع GitHub من إنهاء المهمة تلقائياً بعد فترة من الخمول
-          # وتضمن بقاء الجهاز متاحاً حتى انتهاء المهلة القصوى (360 دقيقة).
           $endTime = (Get-Date).AddMinutes(360)
           while ((Get-Date) -lt $endTime) {
             Write-Host "✓ Heartbeat $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') UTC"
