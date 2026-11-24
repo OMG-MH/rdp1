@@ -26,7 +26,21 @@ jobs:
           }
           Write-Host "تم العثور على أمر Chrome Remote Desktop."
 
-      - name: 🖥️ تثبيت Chrome Remote Desktop وبدء الخدمة
+      - name: 📥 تنزيل وتثبيت Chrome Remote Desktop Host (صامت)
+        shell: powershell
+        run: |
+          $installerUrl = "https://dl.google.com/edgedl/chrome-remote-desktop/chromeremotedesktophost.msi"
+          $installerPath = "$env:TEMP\chromeremotedesktophost.msi"
+          
+          Write-Host "جاري تنزيل حزمة التثبيت..."
+          Invoke-WebRequest -Uri $installerUrl -OutFile $installerPath -UseBasicParsing
+          
+          Write-Host "جاري تثبيت Chrome Remote Desktop Host بصمت..."
+          Start-Process msiexec.exe -Wait -ArgumentList "/i `"$installerPath`" /qn /norestart"
+          
+          Write-Host "✅ تم تثبيت Chrome Remote Desktop Host بنجاح."
+
+      - name: 🖥️ تشغيل Chrome Remote Desktop وبدء الخدمة
         shell: powershell
         env:
           CRD_CMD: ${{ secrets.CRD_COMMAND }}
@@ -41,7 +55,7 @@ jobs:
           # تعيين رقم PIN الذي اخترته
           & "$env:ProgramFiles\Google\Chrome Remote Desktop\CurrentVersion\remoting_host.exe" --pin=$env:CRD_PIN_VAL
 
-          Write-Host "✅ تم تثبيت Chrome Remote Desktop وتعيين رقم PIN."
+          Write-Host "✅ تم تشغيل Chrome Remote Desktop وتعيين رقم PIN."
 
       - name: 🔗 عرض رابط الاتصال وتعليمات الدخول
         shell: powershell
