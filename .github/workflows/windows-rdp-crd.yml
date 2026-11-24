@@ -20,11 +20,12 @@ jobs:
         env:
           CRD_CMD: ${{ secrets.CRD_COMMAND }}
         run: |
+          Write-Host "جاري التحقق من الأسرار..."
           if (-not $env:CRD_CMD) {
             Write-Error "السر CRD_COMMAND غير موجود! يرجى إضافته في إعدادات المستودع."
             exit 1
           }
-          Write-Host "تم العثور على أمر Chrome Remote Desktop."
+          Write-Host "✅ تم العثور على أمر Chrome Remote Desktop."
 
       - name: 📥 تنزيل وتثبيت Chrome Remote Desktop Host (صامت)
         shell: powershell
@@ -32,13 +33,17 @@ jobs:
           $installerUrl = "https://dl.google.com/edgedl/chrome-remote-desktop/chromeremotedesktophost.msi"
           $installerPath = "$env:TEMP\chromeremotedesktophost.msi"
           
-          Write-Host "جاري تنزيل حزمة التثبيت..."
-          Invoke-WebRequest -Uri $installerUrl -OutFile $installerPath -UseBasicParsing
+          Write-Host "⏳ جاري تنزيل حزمة التثبيت باستخدام curl... (قد يستغرق من 1 إلى 2 دقيقة)"
+          curl.exe -L -o "$installerPath" $installerUrl
           
-          Write-Host "جاري تثبيت Chrome Remote Desktop Host بصمت..."
-          Start-Process msiexec.exe -Wait -ArgumentList "/i `"$installerPath`" /qn /norestart"
-          
-          Write-Host "✅ تم تثبيت Chrome Remote Desktop Host بنجاح."
+          if (Test-Path $installerPath) {
+              Write-Host "✅ تم تنزيل الملف بنجاح. جاري التثبيت بصمت..."
+              Start-Process msiexec.exe -Wait -ArgumentList "/i `"$installerPath`" /qn /norestart"
+              Write-Host "✅ اكتمل تثبيت Chrome Remote Desktop Host."
+          } else {
+              Write-Error "❌ فشل تنزيل الملف!"
+              exit 1
+          }
 
       - name: 🖥️ تشغيل Chrome Remote Desktop وبدء الخدمة
         shell: powershell
@@ -46,16 +51,16 @@ jobs:
           CRD_CMD: ${{ secrets.CRD_COMMAND }}
           CRD_PIN_VAL: ${{ secrets.CRD_PIN }}
         run: |
-          # تنفيذ أمر جوجل (الموجود في السر) لتثبيت وربط الجهاز
+          Write-Host "⏳ جاري تنفيذ أمر ربط الجهاز بحساب جوجل..."
           Invoke-Expression $env:CRD_CMD
+          Write-Host "✅ تم تنفيذ أمر جوجل."
 
-          # انتظار قصير لتهيئة الخدمة
+          Write-Host "⏳ انتظار 15 ثانية لتهيئة الخدمة..."
           Start-Sleep -Seconds 15
 
-          # تعيين رقم PIN الذي اخترته
+          Write-Host "⏳ جاري تعيين رقم PIN..."
           & "$env:ProgramFiles\Google\Chrome Remote Desktop\CurrentVersion\remoting_host.exe" --pin=$env:CRD_PIN_VAL
-
-          Write-Host "✅ تم تشغيل Chrome Remote Desktop وتعيين رقم PIN."
+          Write-Host "✅ تم تعيين رقم PIN بنجاح."
 
       - name: 🔗 عرض رابط الاتصال وتعليمات الدخول
         shell: powershell
