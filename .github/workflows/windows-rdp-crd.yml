@@ -15,77 +15,73 @@ jobs:
     timeout-minutes: 360
 
     steps:
-      - name: ✅ التحقق من وجود الأسرار المطلوبة
+      - name: ✅ Check Secrets
         shell: powershell
         env:
           CRD_CMD: ${{ secrets.CRD_COMMAND }}
         run: |
-          Write-Host "جاري التحقق من الأسرار..."
           if (-not $env:CRD_CMD) {
-            Write-Error "السر CRD_COMMAND غير موجود! يرجى إضافته في إعدادات المستودع."
+            Write-Error "Secret CRD_COMMAND is missing!"
             exit 1
           }
-          Write-Host "✅ تم العثور على أمر Chrome Remote Desktop."
+          Write-Host "Secret found."
 
-      - name: 📥 تنزيل وتثبيت Chrome Remote Desktop Host (صامت)
+      - name: 📥 Download and Install Chrome Remote Desktop
         shell: powershell
         run: |
+          # هذا السطر يمنع شريط التحميل من تعليق السيرفر ويسرع العملية جداً
+          $ProgressPreference = 'SilentlyContinue' 
+          
           $installerUrl = "https://dl.google.com/edgedl/chrome-remote-desktop/chromeremotedesktophost.msi"
           $installerPath = "$env:TEMP\chromeremotedesktophost.msi"
           
-          Write-Host "⏳ جاري تنزيل حزمة التثبيت باستخدام curl... (قد يستغرق من 1 إلى 2 دقيقة)"
-          curl.exe -L -o "$installerPath" $installerUrl
+          Write-Host "Downloading installer..."
+          Invoke-WebRequest -Uri $installerUrl -OutFile $installerPath
           
           if (Test-Path $installerPath) {
-              Write-Host "✅ تم تنزيل الملف بنجاح. جاري التثبيت بصمت..."
+              Write-Host "Download complete. Installing silently..."
               Start-Process msiexec.exe -Wait -ArgumentList "/i `"$installerPath`" /qn /norestart"
-              Write-Host "✅ اكتمل تثبيت Chrome Remote Desktop Host."
+              Write-Host "Installation complete."
           } else {
-              Write-Error "❌ فشل تنزيل الملف!"
+              Write-Error "Download failed!"
               exit 1
           }
 
-      - name: 🖥️ تشغيل Chrome Remote Desktop وبدء الخدمة
+      - name: 🖥️ Configure CRD and Set PIN
         shell: powershell
         env:
           CRD_CMD: ${{ secrets.CRD_COMMAND }}
           CRD_PIN_VAL: ${{ secrets.CRD_PIN }}
         run: |
-          Write-Host "⏳ جاري تنفيذ أمر ربط الجهاز بحساب جوجل..."
+          Write-Host "Running Google Auth command..."
           Invoke-Expression $env:CRD_CMD
-          Write-Host "✅ تم تنفيذ أمر جوجل."
-
-          Write-Host "⏳ انتظار 15 ثانية لتهيئة الخدمة..."
+          
+          Write-Host "Waiting for service to initialize..."
           Start-Sleep -Seconds 15
-
-          Write-Host "⏳ جاري تعيين رقم PIN..."
+          
+          Write-Host "Setting PIN..."
           & "$env:ProgramFiles\Google\Chrome Remote Desktop\CurrentVersion\remoting_host.exe" --pin=$env:CRD_PIN_VAL
-          Write-Host "✅ تم تعيين رقم PIN بنجاح."
+          
+          Write-Host "PIN set successfully."
 
-      - name: 🔗 عرض رابط الاتصال وتعليمات الدخول
+      - name: 🔗 Display Connection Info
         shell: powershell
         env:
           CRD_PIN_VAL: ${{ secrets.CRD_PIN }}
         run: |
-          Write-Host "═══════════════════════════════════════════════════════════════"
-          Write-Host "🪟  WINDOWS VIA CHROME REMOTE DESKTOP - جاهز للاستخدام ✅"
-          Write-Host "═══════════════════════════════════════════════════════════════"
-          Write-Host ""
-          Write-Host "📌 خطوات الاتصال:"
-          Write-Host "1. افتح الرابط التالي في متصفح كروم على جهازك:"
-          Write-Host "   https://remotedesktop.google.com/access"
-          Write-Host ""
-          Write-Host "2. سيظهر جهازك الجديد في القائمة (قد يستغرق ظهوره دقيقة)."
-          Write-Host "3. اضغط عليه وأدخل رقم الـ PIN الذي اخترته: $env:CRD_PIN_VAL"
-          Write-Host ""
-          Write-Host "⏳ ملاحظة: الجلسة ستبقى نشطة لمدة 6 ساعات كحد أقصى."
-          Write-Host "═══════════════════════════════════════════════════════════════"
+          Write-Host "==================================================="
+          Write-Host "WINDOWS VIA CHROME REMOTE DESKTOP - READY"
+          Write-Host "==================================================="
+          Write-Host "1. Open: https://remotedesktop.google.com/access"
+          Write-Host "2. Click on your device."
+          Write-Host "3. Enter PIN: $env:CRD_PIN_VAL"
+          Write-Host "==================================================="
 
-      - name: ⏳ إبقاء الجلسة نشطة (Heartbeat)
+      - name: ⏳ Keep Session Alive (Heartbeat)
         shell: powershell
         run: |
           $endTime = (Get-Date).AddMinutes(360)
           while ((Get-Date) -lt $endTime) {
-            Write-Host "✓ Heartbeat $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') UTC"
+            Write-Host "Heartbeat $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') UTC"
             Start-Sleep -Seconds 60
           }
