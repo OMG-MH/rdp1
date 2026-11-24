@@ -29,9 +29,7 @@ jobs:
       - name: 📥 Download and Install Chrome Remote Desktop
         shell: powershell
         run: |
-          # هذا السطر يمنع شريط التحميل من تعليق السيرفر ويسرع العملية جداً
           $ProgressPreference = 'SilentlyContinue' 
-          
           $installerUrl = "https://dl.google.com/edgedl/chrome-remote-desktop/chromeremotedesktophost.msi"
           $installerPath = "$env:TEMP\chromeremotedesktophost.msi"
           
@@ -53,16 +51,15 @@ jobs:
           CRD_CMD: ${{ secrets.CRD_COMMAND }}
           CRD_PIN_VAL: ${{ secrets.CRD_PIN }}
         run: |
-          Write-Host "Running Google Auth command..."
-          Invoke-Expression $env:CRD_CMD
+          Write-Host "Running Google Auth command with PIN..."
           
-          Write-Host "Waiting for service to initialize..."
-          Start-Sleep -Seconds 15
+          # هنا بنضيف رقم الـ PIN مباشرة لنهاية أمر جوجل عشان مايسألش عليه
+          $finalCommand = "$env:CRD_CMD --pin=`"$env:CRD_PIN_VAL`""
           
-          Write-Host "Setting PIN..."
-          & "$env:ProgramFiles\Google\Chrome Remote Desktop\CurrentVersion\remoting_host.exe" --pin=$env:CRD_PIN_VAL
+          # تنفيذ الأمر
+          Invoke-Expression $finalCommand
           
-          Write-Host "PIN set successfully."
+          Write-Host "CRD Host configured successfully."
 
       - name: 🔗 Display Connection Info
         shell: powershell
