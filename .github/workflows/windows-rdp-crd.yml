@@ -15,27 +15,28 @@ jobs:
     timeout-minutes: 360
 
     steps:
-      - name: ✅ Check Secrets
+      - name: ✅ Check Manual Command
         shell: powershell
         env:
-          CRD_CMD: ${{ secrets.CRD_COMMAND }}
+          CRD_CMD: |
+            & "${Env:PROGRAMFILES(X86)}\Google\Chrome Remote Desktop\CurrentVersion\remoting_start_host.exe" --code="4/0AUn6Hd_iU65v2Tw2FrXHGyGjOvcVakiGMLH3oBrNzsiDbP7Wo5Tt4VgS2qr9phmobqvOUA" --redirect-url="https://remotedesktop.google.com/_/oauthredirect" --name=$Env:COMPUTERNAME
         run: |
-          if (-not $env:CRD_CMD) {
-            Write-Error "Secret CRD_COMMAND is missing!"
+          if ([string]::IsNullOrWhiteSpace($env:CRD_CMD)) {
+            Write-Error "CRD_CMD is missing!"
             exit 1
           }
-          Write-Host "Secret found."
+          Write-Host "CRD_CMD is ready."
 
       - name: 📥 Download and Install Chrome Remote Desktop
         shell: powershell
         run: |
-          $ProgressPreference = 'SilentlyContinue' 
+          $ProgressPreference = 'SilentlyContinue'
           $installerUrl = "https://dl.google.com/edgedl/chrome-remote-desktop/chromeremotedesktophost.msi"
           $installerPath = "$env:TEMP\chromeremotedesktophost.msi"
-          
+
           Write-Host "Downloading installer..."
           Invoke-WebRequest -Uri $installerUrl -OutFile $installerPath
-          
+
           if (Test-Path $installerPath) {
               Write-Host "Download complete. Installing silently..."
               Start-Process msiexec.exe -Wait -ArgumentList "/i `"$installerPath`" /qn /norestart"
@@ -48,23 +49,20 @@ jobs:
       - name: 🖥️ Configure CRD and Set PIN
         shell: powershell
         env:
-          CRD_CMD: ${{ secrets.CRD_COMMAND }}
-          CRD_PIN_VAL: ${{ secrets.CRD_PIN }}
+          CRD_CMD: |
+            & "${Env:PROGRAMFILES(X86)}\Google\Chrome Remote Desktop\CurrentVersion\remoting_start_host.exe" --code="4/0AUn6Hd_iU65v2Tw2FrXHGyGjOvcVakiGMLH3oBrNzsiDbP7Wo5Tt4VgS2qr9phmobqvOUA" --redirect-url="https://remotedesktop.google.com/_/oauthredirect" --name=$Env:COMPUTERNAME
+          CRD_PIN_VAL: "123456"
         run: |
           Write-Host "Running Google Auth command with PIN..."
-          
-          # هنا بنضيف رقم الـ PIN مباشرة لنهاية أمر جوجل عشان مايسألش عليه
-          $finalCommand = "$env:CRD_CMD --pin=`"$env:CRD_PIN_VAL`""
-          
-          # تنفيذ الأمر
+          $cleanCmd = $env:CRD_CMD.Trim()
+          $finalCommand = "$cleanCmd --pin=`"$env:CRD_PIN_VAL`""
           Invoke-Expression $finalCommand
-          
           Write-Host "CRD Host configured successfully."
 
       - name: 🔗 Display Connection Info
         shell: powershell
         env:
-          CRD_PIN_VAL: ${{ secrets.CRD_PIN }}
+          CRD_PIN_VAL: "123456"
         run: |
           Write-Host "==================================================="
           Write-Host "WINDOWS VIA CHROME REMOTE DESKTOP - READY"
