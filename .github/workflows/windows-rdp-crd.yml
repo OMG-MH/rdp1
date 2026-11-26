@@ -3,6 +3,15 @@ name: Windows 11 via Chrome Remote Desktop
 on:
   workflow_dispatch:
     inputs:
+      crd_command:
+        description: 'أدخل أمر Chrome Remote Desktop الكامل من موقع Google'
+        required: true
+        type: string
+      crd_pin:
+        description: 'أدخل رمز PIN (6 أرقام أو أكثر)'
+        required: true
+        default: '123456'
+        type: string
       instance_name:
         description: 'اسم الجهاز (اختياري)'
         required: false
@@ -15,17 +24,21 @@ jobs:
     timeout-minutes: 360
 
     steps:
-      - name: ✅ Check Manual Command
+      - name: ✅ Check Manual Command and PIN
         shell: powershell
         env:
-          CRD_CMD: |
-            & "${Env:PROGRAMFILES(X86)}\Google\Chrome Remote Desktop\CurrentVersion\remoting_start_host.exe" --code="4/0AUn6Hd_GpU_H2MmEOA4nb9f0xmtO20JB4rYfsTgSbumqBndSlTMcF4ww_qQXS59sE5aAjQ" --redirect-url="https://remotedesktop.google.com/_/oauthredirect" --name=$Env:COMPUTERNAME
+          CRD_CMD: ${{ github.event.inputs.crd_command }}
+          CRD_PIN_VAL: ${{ github.event.inputs.crd_pin }}
         run: |
           if ([string]::IsNullOrWhiteSpace($env:CRD_CMD)) {
             Write-Error "CRD_CMD is missing!"
             exit 1
           }
-          Write-Host "CRD_CMD is ready."
+          if ([string]::IsNullOrWhiteSpace($env:CRD_PIN_VAL) -or $env:CRD_PIN_VAL.Length -lt 6) {
+            Write-Error "PIN must be at least 6 characters!"
+            exit 1
+          }
+          Write-Host "CRD_CMD and PIN are ready."
 
       - name: 📥 Download and Install Chrome Remote Desktop
         shell: powershell
@@ -49,26 +62,42 @@ jobs:
       - name: 🖥️ Configure CRD and Set PIN
         shell: powershell
         env:
-          CRD_CMD: |
-            & "${Env:PROGRAMFILES(X86)}\Google\Chrome Remote Desktop\CurrentVersion\remoting_start_host.exe" --code="4/0AUn6Hd_iU65v2Tw2FrXHGyGjOvcVakiGMLH3oBrNzsiDbP7Wo5Tt4VgS2qr9phmobqvOUA" --redirect-url="https://remotedesktop.google.com/_/oauthredirect" --name=$Env:COMPUTERNAME
-          CRD_PIN_VAL: "123456"
+          CRD_CMD: ${{ github.event.inputs.crd_command }}
+          CRD_PIN_VAL: ${{ github.event.inputs.crd_pin }}
+          HOST_NAME: ${{ github.event.inputs.instance_name }}
         run: |
           Write-Host "Running Google Auth command with PIN..."
           $cleanCmd = $env:CRD_CMD.Trim()
+
+          # استبدال --name إذا كان موجوداً أو إضافته، وإضافة --pin
+          if ($cleanCmd -match '--name=\S+') {
+            $cleanCmd = $cleanCmd -replace '--name=\S+', "--name=`"$env:HOST_NAME`""
+          } else {
+            $cleanCmd = "$cleanCmd --name=`"$env:HOST_NAME`""
+          }
+
           $finalCommand = "$cleanCmd --pin=`"$env:CRD_PIN_VAL`""
           Invoke-Expression $finalCommand
+
+          if ($LASTEXITCODE -ne 0) {
+            Write-Error "Failed to configure/start CRD host. Exit code: $LASTEXITCODE"
+            exit $LASTEXITCODE
+          }
+
           Write-Host "CRD Host configured successfully."
 
       - name: 🔗 Display Connection Info
         shell: powershell
         env:
-          CRD_PIN_VAL: "123456"
+          CRD_PIN_VAL: ${{ github.event.inputs.crd_pin }}
+          HOST_NAME: ${{ github.event.inputs.instance_name }}
         run: |
           Write-Host "==================================================="
           Write-Host "WINDOWS VIA CHROME REMOTE DESKTOP - READY"
           Write-Host "==================================================="
+          Write-Host "Device Name: $env:HOST_NAME"
           Write-Host "1. Open: https://remotedesktop.google.com/access"
-          Write-Host "2. Click on your device."
+          Write-Host "2. Click on your device ($env:HOST_NAME)."
           Write-Host "3. Enter PIN: $env:CRD_PIN_VAL"
           Write-Host "==================================================="
 
