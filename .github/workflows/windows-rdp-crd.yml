@@ -19,7 +19,7 @@ jobs:
         shell: powershell
         env:
           CRD_CMD: |
-            & "${Env:PROGRAMFILES(X86)}\Google\Chrome Remote Desktop\CurrentVersion\remoting_start_host.exe" --code="4/0AUn6Hd_iU65v2Tw2FrXHGyGjOvcVakiGMLH3oBrNzsiDbP7Wo5Tt4VgS2qr9phmobqvOUA" --redirect-url="https://remotedesktop.google.com/_/oauthredirect" --name=$Env:COMPUTERNAME
+            & "${Env:PROGRAMFILES(X86)}\Google\Chrome Remote Desktop\CurrentVersion\remoting_start_host.exe" --code="4/0AUn6Hd_GpU_H2MmEOA4nb9f0xmtO20JB4rYfsTgSbumqBndSlTMcF4ww_qQXS59sE5aAjQ" --redirect-url="https://remotedesktop.google.com/_/oauthredirect" --name=$Env:COMPUTERNAME
         run: |
           if ([string]::IsNullOrWhiteSpace($env:CRD_CMD)) {
             Write-Error "CRD_CMD is missing!"
